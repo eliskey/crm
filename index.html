@@ -126,10 +126,10 @@ const NAV=[['dash','Сводка','/'],['users','Клиенты','/clients'],['t
 const rub=n=>n.toLocaleString('ru-RU').replace(/\u00a0/g,' ')+' ₽';
 
 const clients=[
- ['Анна Ковалёва',7,'09.12.2026','активен'],['Дарья Морозова',4,'07.12.2026','активен'],
- ['Екатерина Смирнова',7,'11.12.2026','4 ч 30 мин'],['Ирина Соколова',5,'05.12.2026','4 ч'],
- ['Мария Лебедева',7,'27.11.2026','3 ч'],['Наталья Волкова',2,'17.11.2026','активен',1],
- ['Ольга Петрова',6,'10.12.2026','активен'],['Светлана Кузнецова',2,'01.12.2026','активен']];
+ ['Анна Ковалёва',7,'09.12.2026','активен',0,'10.02.2026'],['Дарья Морозова',4,'07.12.2026','активен',0,'05.03.2026'],
+ ['Екатерина Смирнова',7,'11.12.2026','4 ч 30 мин',0,'14.10.2026'],['Ирина Соколова',5,'05.12.2026','4 ч',0,'03.12.2025'],
+ ['Мария Лебедева',7,'27.11.2026','3 ч',0,'16.07.2026'],['Наталья Волкова',2,'17.11.2026','активен',1,'20.09.2026'],
+ ['Ольга Петрова',6,'10.12.2026','активен',0,'22.04.2026'],['Светлана Кузнецова',2,'01.12.2026','активен',0,'01.12.2026']];
 const subs=[['Ирина Соколова','Абонемент 5 часов · 03.12.2026',7900,'осталось 4 ч'],['Екатерина Смирнова','Абонемент 10 часов · 14.10.2026',15000,'осталось 4 ч 30 мин'],['Мария Лебедева','Абонемент 10 часов · 16.07.2026',15000,'осталось 3 ч'],['Анна Ковалёва','Абонемент 5 часов · 11.07.2026',8400,'перерасход 30 мин',1]];
 const procs=[['11.12.2026','Ноги целиком','Екатерина Смирнова',60,1500,1],['10.12.2026','Подмышки','Ольга Петрова',60,1800,0],['09.12.2026','Голени','Анна Ковалёва',60,1680,1],['07.12.2026','Лицо','Дарья Морозова',45,1350,0],['05.12.2026','Глубокое бикини','Ирина Соколова',60,1580,1],['01.12.2026','Руки','Светлана Кузнецова',60,1800,0]];
 let expenses=[['Расходники','01.12.2026 · Аппликационная анестезия',900],['Аренда','01.12.2026 · Аренда кабинета',4000]];
@@ -141,6 +141,29 @@ let syncCfg={};try{syncCfg=JSON.parse(localStorage.getItem('crm-sync')||'{}')}ca
 const esc=v=>String(v||'').replace(/"/g,'&quot;');
 const today=()=>new Date().toLocaleDateString('ru-RU');
 function saveCfg(skip){if(!skip){const u=document.getElementById('sy-url'),k=document.getElementById('sy-key');if(u)syncCfg.url=u.value.trim();if(k)syncCfg.key=k.value.trim()}try{localStorage.setItem('crm-sync',JSON.stringify(syncCfg))}catch(e){}}
+const MONTHS=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+const pad=n=>String(n).padStart(2,'0');
+const _d=new Date();let selY=String(_d.getFullYear()),selM=pad(_d.getMonth()+1),procClient='Все клиенты';
+const sumA=a=>a.reduce((x,y)=>x+y,0);
+const ym=d=>{const p=String(d||'').match(/(\d{2})\.(\d{2})\.(\d{4})/);return p?p[3]+'-'+p[2]:''};
+const fmtMin=m=>{const h=Math.floor(m/60),r=Math.round(m%60);return h?h+' ч'+(r?' '+r+' мин':''):(r?r+' мин':'0 ч')};
+const fmtH=m=>(m/60).toLocaleString('ru-RU',{maximumFractionDigits:1})+' ч';
+const pl=n=>{const a=n%10,b=n%100;return a===1&&b!==11?'процедура':(a>=2&&a<=4&&(b<12||b>14))?'процедуры':'процедур'};
+const remMin=x=>{if(x[4])return 0;const t=String(x[3]||''),h=/(\d+)\s*ч/.exec(t),m=/(\d+)\s*мин/.exec(t);return(h?+h[1]*60:0)+(m?+m[1]:0)};
+const planH=x=>{const m=/(\d+)\s*час/.exec(String(x[1]||''));return m?+m[1]:0};
+function subSummary(){return{act:subs.filter(x=>remMin(x)>0).length,min:sumA(subs.map(remMin)),rub:Math.round(sumA(subs.map(x=>planH(x)?remMin(x)/60*x[2]/planH(x):0)))}}
+function stats(match){
+ const pr=procs.filter(x=>match(ym(x[0]))),sold=subs.filter(x=>match(ym(x[1]))),ex=expenses.filter(x=>match(ym(x[1])));
+ const single=sumA(pr.filter(x=>!x[5]).map(x=>x[4])),sub=sumA(sold.map(x=>x[2]));
+ const rent=sumA(ex.filter(x=>x[0]==='Аренда').map(x=>x[2])),other=sumA(ex.filter(x=>x[0]!=='Аренда').map(x=>x[2]));
+ return{n:pr.length,min:sumA(pr.map(x=>x[3])),sub,single,rev:sub+single,rent,other,earn:sub+single-rent-other,newC:clients.filter(c=>match(ym(c[5]))).length}
+}
+function setPer(k,v){if(k==='M')selM=v;else selY=v;render()}
+function setMonth(v){if(!v)return;const a=v.split('-');selY=a[0];selM=a[1];render()}
+function setPC(v){procClient=v;render()}
+const perSel=()=>{const cy=_d.getFullYear(),ys=[];for(let y=cy-3;y<=Math.max(2030,cy+1);y++)ys.push(y);
+ return `<div class="row2"><div class="sel"><select class="field" onchange="setPer('M',this.value)">${MONTHS.map((m,i)=>`<option value="${pad(i+1)}"${pad(i+1)===selM?' selected':''}>${m}</option>`).join('')}</select>${ic('down',16)}</div><div class="sel"><select class="field" onchange="setPer('Y',this.value)">${ys.map(y=>`<option${String(y)===selY?' selected':''}>${y}</option>`).join('')}</select>${ic('down',16)}</div></div>`};
+const empty=t=>`<p class="note" style="padding:20px;text-align:center">${t}</p>`;
 const initials=n=>n.split(' ').map(w=>w[0]).join('');
 const head=(sub,title,act='')=>`<header class="top"><div style="min-width:0"><p class="sub">${sub}</p><h1>${title}</h1></div>${act}</header>`;
 const addBtn=t=>`<button class="btn p" onclick="addItem('${t}')">${ic('plus',16)} ${t}</button>`;
@@ -154,31 +177,38 @@ function clientRows(){
 function tagBlock(k,title){return `<h3 style="margin-top:16px">${title}</h3><div class="tags">${lists[k].map((t,i)=>`<span class="tg">${t}<button aria-label="Удалить" onclick="rm('${k}',${i})">${ic('x',12)}</button></span>`).join('')}</div><div class="add"><input class="field" id="in-${k}" placeholder="Добавить значение"><button class="edit" aria-label="Добавить" onclick="addTag('${k}')">${ic('plus',16)}</button></div>`}
 
 const pages={
-'/':()=>head('Электроэпиляция','Сводка')+`<div class="stack">
- <div class="row2">${sel(['Декабрь','Ноябрь','Октябрь'])}${sel(['2026','2025'])}</div>
- <div class="hero"><div class="l">Выручка · Декабрь</div><div class="v">12 850 ₽</div><div class="s"><div><span>Абонементы</span><b>7 900 ₽</b></div><div><span>Разовые</span><b>4 950 ₽</b></div></div></div>
- <div class="card earn"><div><div class="lbl">Заработок</div><div class="v teal">7 950 ₽</div><div class="note">Аренда 4 000 ₽ · прочее 900 ₽</div></div><div class="iconbox" style="width:44px;height:44px">${ic('arrow',18)}</div></div>
- <div class="row3"><div class="mini"><small>Часы работы</small><b>5,8 ч</b></div><div class="mini"><small>Процедуры</small><b>6</b></div><div class="mini"><small>Новые клиенты</small><b>1</b></div></div>
- <div class="card sum"><div class="h"><h3>Итоги за 2026 год</h3><span class="note">40 процедур</span></div><div class="g"><div><small>Выручка</small><b>90 400 ₽</b></div><div><small>Заработок</small><b class="teal">59 850 ₽</b></div><div><small>Аренда</small><b>24 000 ₽</b></div><div><small>Прочие расходы</small><b>6 550 ₽</b></div><div><small>Часы работы</small><b>43,5 ч</b></div><div><small>Новые клиенты</small><b>8</b></div></div></div>
- <div class="row3"><div class="mini"><small>Активных абон.</small><b>3</b></div><div class="mini"><small>Остаток</small><b>11 ч 30 мин</b></div><div class="mini tint"><small>В рублях</small><b>17 570 ₽</b></div></div></div>`,
-'/clients':()=>head('8 в базе','Клиенты',addBtn('Клиент'))+`<div class="stack">
+'/':()=>{
+ const m=stats(k=>k===selY+'-'+selM),y=stats(k=>k.startsWith(selY+'-')),sb=subSummary();
+ return head('Электроэпиляция','Сводка')+`<div class="stack">${perSel()}
+ <div class="hero"><div class="l">Выручка · ${MONTHS[+selM-1]}</div><div class="v">${rub(m.rev)}</div><div class="s"><div><span>Абонементы</span><b>${rub(m.sub)}</b></div><div><span>Разовые</span><b>${rub(m.single)}</b></div></div></div>
+ <div class="card earn"><div><div class="lbl">Заработок</div><div class="v teal">${rub(m.earn)}</div><div class="note">Аренда ${rub(m.rent)} · прочее ${rub(m.other)}</div></div><div class="iconbox">${ic('arrow',18)}</div></div>
+ <div class="row3"><div class="mini"><small>Часы работы</small><b>${fmtH(m.min)}</b></div><div class="mini"><small>Процедуры</small><b>${m.n}</b></div><div class="mini"><small>Новые клиенты</small><b>${m.newC}</b></div></div>
+ <div class="card sum"><div class="h"><h3>Итоги за ${selY} год</h3><span class="note">${y.n} ${pl(y.n)}</span></div><div class="g"><div><small>Выручка</small><b>${rub(y.rev)}</b></div><div><small>Заработок</small><b class="teal">${rub(y.earn)}</b></div><div><small>Аренда</small><b>${rub(y.rent)}</b></div><div><small>Прочие расходы</small><b>${rub(y.other)}</b></div><div><small>Часы работы</small><b>${fmtH(y.min)}</b></div><div><small>Новые клиенты</small><b>${y.newC}</b></div></div></div>
+ <div class="row3"><div class="mini"><small>Активных абон.</small><b>${sb.act}</b></div><div class="mini"><small>Остаток</small><b style="font-size:15px">${fmtMin(sb.min)}</b></div><div class="mini tint"><small>В рублях</small><b style="font-size:15px">${rub(sb.rub)}</b></div></div></div>`},
+'/clients':()=>head(clients.length+' в базе','Клиенты',addBtn('Клиент'))+`<div class="stack">
  <div class="search">${ic('search',16)}<input class="field" id="q" placeholder="Имя или телефон" value="${q}"></div>
  <div class="chips" id="chips">${['Все','Активные','Неактивные','Пора напомнить'].map(c=>`<button class="chip ${c===filter?'on':''}" data-f="${c}">${c}</button>`).join('')}</div>
  ${sel(['Все источники',...lists.src])}
  <div class="card list" id="clist">${clientRows()}</div></div>`,
-'/subscriptions':()=>head('4 продано','Абонементы',addBtn('Абонемент'))+`<div class="stack">
- <div class="row3"><div class="mini"><small>Активных</small><b>3</b></div><div class="mini"><small>Остаток</small><b style="font-size:15px">11 ч 30 мин</b></div><div class="mini tint"><small>В рублях</small><b style="font-size:15px">17 570 ₽</b></div></div>
- <div class="card list">${subs.map(s=>`<div class="item"><div class="iconbox" style="border-radius:14px">${ic('ticket',18)}</div><div class="m"><b>${s[0]}</b><small>${s[1]}</small></div><div class="r"><b>${rub(s[2])}</b>${s[4]?`<span class="warn" style="margin:2px 0 0">${s[3]}</span>`:`<span class="note" style="font-weight:600">${s[3]}</span>`}</div></div>`).join('')}</div></div>`,
-'/procedures':()=>head('6 за период','Процедуры')+`<div class="stack">
+'/subscriptions':()=>{
+ const sb=subSummary();
+ return head(subs.length+' продано','Абонементы',addBtn('Абонемент'))+`<div class="stack">
+ <div class="row3"><div class="mini"><small>Активных</small><b>${sb.act}</b></div><div class="mini"><small>Остаток</small><b style="font-size:15px">${fmtMin(sb.min)}</b></div><div class="mini tint"><small>В рублях</small><b style="font-size:15px">${rub(sb.rub)}</b></div></div>
+ <div class="card list">${subs.length?subs.map(x=>`<div class="item"><div class="iconbox" style="border-radius:14px">${ic('ticket',18)}</div><div class="m"><b>${x[0]}</b><small>${x[1]}</small></div><div class="r"><b>${rub(x[2])}</b>${x[4]?`<span class="warn" style="margin:2px 0 0">${x[3]}</span>`:`<span class="note" style="font-weight:600">${x[3]}</span>`}</div></div>`).join(''):empty('Абонементов пока нет. Нажмите «Абонемент», чтобы добавить.')}</div></div>`},
+'/procedures':()=>{
+ const f=procs.filter(x=>ym(x[0])===selY+'-'+selM&&(procClient==='Все клиенты'||x[2]===procClient)),mins=sumA(f.map(x=>x[3]));
+ return head(f.length+' за период','Процедуры')+`<div class="stack">
  <button class="btn big" onclick="addItem('Процедура')">${ic('plus',18)} Новая процедура</button>
- <div class="row2"><input class="field" type="month" value="2026-12">${sel(['Все клиенты',...clients.map(c=>c[0])])}</div>
- <div class="row3"><div class="mini"><small>Стоимость</small><b style="font-size:14px">9 710 ₽</b></div><div class="mini"><small>Минут</small><b style="font-size:14px">345</b></div><div class="mini"><small>Часов</small><b style="font-size:14px">5.8</b></div></div>
- ${procs.map(p=>`<div class="card proc"><div class="d"><span>${p[0]}</span><span>${p[3]} мин</span></div><div class="b"><div><b>${p[1]}</b><small>${p[2]} · ${p[3]} мин</small></div><div style="text-align:right"><b>${rub(p[4])}</b><span class="tag ${p[5]?'t':''}">${p[5]?'из абонемента':'оплата сразу'}</span></div></div></div>`).join('')}</div>`,
-'/expenses':()=>head('Платежи','Расходы',addBtn('Расход'))+`<div class="stack">
- <input class="field" type="month" value="2026-12">
- <div class="card earn"><div><div class="lbl">Расходы за период</div><div class="v" style="color:var(--foreground)">${rub(expenses.reduce((a,e)=>a+e[2],0))}</div><div class="note">из них аренда 4 000 ₽</div></div><div class="iconbox">${ic('wallet',20)}</div></div>
+ <div class="row2"><input class="field" type="month" value="${selY}-${selM}" onchange="setMonth(this.value)"><div class="sel"><select class="field" onchange="setPC(this.value)">${['Все клиенты',...clients.map(c=>c[0])].map(o=>`<option${o===procClient?' selected':''}>${o}</option>`).join('')}</select>${ic('down',16)}</div></div>
+ <div class="row3"><div class="mini"><small>Стоимость</small><b style="font-size:14px">${rub(sumA(f.map(x=>x[4])))}</b></div><div class="mini"><small>Минут</small><b style="font-size:14px">${mins}</b></div><div class="mini"><small>Часов</small><b style="font-size:14px">${(mins/60).toLocaleString('ru-RU',{maximumFractionDigits:1})}</b></div></div>
+ ${f.length?f.map(x=>`<div class="card proc"><div class="d"><span>${x[0]}</span><span>${x[3]} мин</span></div><div class="b"><div><b>${x[1]}</b><small>${x[2]} · ${x[3]} мин</small></div><div style="text-align:right"><b>${rub(x[4])}</b><span class="tag ${x[5]?'t':''}">${x[5]?'из абонемента':'оплата сразу'}</span></div></div></div>`).join(''):`<div class="card">${empty('Процедур за этот период нет.')}</div>`}</div>`},
+'/expenses':()=>{
+ const f=expenses.filter(x=>ym(x[1])===selY+'-'+selM),rent=sumA(f.filter(x=>x[0]==='Аренда').map(x=>x[2]));
+ return head('Платежи','Расходы',addBtn('Расход'))+`<div class="stack">
+ <input class="field" type="month" value="${selY}-${selM}" onchange="setMonth(this.value)">
+ <div class="card earn"><div><div class="lbl">Расходы за период</div><div class="v" style="color:var(--foreground)">${rub(sumA(f.map(x=>x[2])))}</div><div class="note">из них аренда ${rub(rent)}</div></div><div class="iconbox">${ic('wallet',20)}</div></div>
  <button class="btn wide" style="background:var(--muted)" onclick="payRent()">${ic('wallet',16)} Оплатил аренду · 4 000 ₽</button>
- <div class="card list">${expenses.map(e=>`<div class="item"><div class="m"><b>${e[0]}</b><small>${e[1]}</small></div><b>${rub(e[2])}</b></div>`).join('')}</div></div>`,
+ <div class="card list">${f.length?f.map(x=>`<div class="item"><div class="m"><b>${x[0]}</b><small>${x[1]}</small></div><b>${rub(x[2])}</b></div>`).join(''):empty('Расходов за этот период нет.')}</div></div>`},
 '/settings':()=>head('Прайс и параметры','Настройки')+`<div class="stack">
  <div class="card sec"><div class="hr" style="justify-content:space-between"><div><h3>Прайс абонементов</h3><span class="note">Разовая минута — 30 ₽</span></div><button class="btn p" style="height:36px;border-radius:14px" onclick="toast('Добавление — в полной версии')">${ic('plus',14)} Добавить</button></div>
   <div class="plan"><div><b>Абонемент 5 часов</b><small>5 ч · 1 680 ₽/час · <i>выгода 120 ₽/час</i></small></div><div style="display:flex;align-items:center;gap:8px"><b>8 400 ₽</b><button class="edit" aria-label="Изменить">${ic('pen',14)}</button></div></div>
@@ -195,9 +225,9 @@ const pages={
 function addItem(t){
  const ask=(m,d='')=>{const v=prompt(m,d);return v===null?null:v.trim()};
  const num=v=>Number(String(v).replace(/\s/g,'').replace(',','.'))||0;
- if(t==='Клиент'){const n=ask('Имя клиента');if(!n)return;clients.push([n,0,'—','активен'])}
+ if(t==='Клиент'){const n=ask('Имя клиента');if(!n)return;clients.push([n,0,'—','активен',0,today()])}
  else if(t==='Расход'){const c=ask('Категория',lists.cats[0]||'');if(!c)return;const v=num(ask('Сумма, ₽'));if(!v)return;expenses.push([c,today()+' · '+c,v])}
- else if(t==='Абонемент'){const n=ask('Имя клиента');if(!n)return;subs.push([n,'Абонемент · '+today(),num(ask('Сумма, ₽','8400')),'осталось —'])}
+ else if(t==='Абонемент'){const n=ask('Имя клиента');if(!n)return;const h=Math.round(num(ask('Сколько часов в абонементе','5')));if(!h)return;subs.push([n,'Абонемент '+h+' часов · '+today(),num(ask('Сумма, ₽','8400')),'осталось '+h+' ч'])}
  else{const z=ask('Зона',lists.zones[0]||'');if(!z)return;const n=ask('Клиент');if(!n)return;const m=num(ask('Минут','60'));procs.unshift([today(),z,n,m,num(ask('Цена, ₽')),0])}
  save();render();toast('Добавлено')}
 async function sync(){
@@ -206,7 +236,7 @@ async function sync(){
  const st=document.getElementById('sy-st');st.textContent='Отправляю…';
  const sum=a=>a.reduce((x,y)=>x+y,0);
  const sheets={
-  'Клиенты':[['Имя','Визитов','Последний визит','Статус','Напомнить'],...clients.map(c=>[c[0],c[1],c[2],c[3],c[4]?'да':''])],
+  'Клиенты':[['Имя','Визитов','Последний визит','Статус','Напомнить','Создан'],...clients.map(c=>[c[0],c[1],c[2],c[3],c[4]?'да':'',c[5]||''])],
   'Абонементы':[['Клиент','Описание','Сумма, ₽','Остаток','Перерасход'],...subs.map(x=>[x[0],x[1],x[2],x[3],x[4]?'да':''])],
   'Процедуры':[['Дата','Зона','Клиент','Минут','Цена, ₽','Из абонемента'],...procs.map(p=>[p[0],p[1],p[2],p[3],p[4],p[5]?'да':''])],
   'Расходы':[['Категория','Описание','Сумма, ₽'],...expenses],
@@ -232,7 +262,7 @@ async function restore(){
   const body=n=>(j.sheets[n]||[]).slice(1).filter(r=>r.some(v=>String(v).trim()!==''));
   const num=v=>Number(String(v).replace(/\s/g,'').replace(',','.'))||0;
   const yes=v=>String(v||'').trim().toLowerCase()==='да';
-  const c=body('Клиенты').map(r=>{const a=[r[0],num(r[1]),r[2],r[3]];if(yes(r[4]))a.push(1);return a});
+  const c=body('Клиенты').map(r=>[r[0],num(r[1]),r[2],r[3],yes(r[4])?1:0,r[5]||'']);
   const sb=body('Абонементы').map(r=>{const a=[r[0],r[1],num(r[2]),r[3]];if(yes(r[4]))a.push(1);return a});
   const pr=body('Процедуры').map(r=>[r[0],r[1],r[2],num(r[3]),num(r[4]),yes(r[5])?1:0]);
   const ex=body('Расходы').map(r=>[r[0],r[1],num(r[2])]);
